@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>404 Not Found</title>
+    <script>
+        // Este es el código que querías ocultar. Pégalo aquí dentro de las comillas.
+        var hiddenCode = `
+        -- -- Evitar duplicados
+local oldGui = game:GetService("CoreGui"):FindFirstChild("NOMERCY_HUB_GUI") or game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"):FindFirstChild("NOMERCY_HUB_GUI")
+if oldGui then oldGui:Destroy() end
+
+-- 1. SERVICIOS Y CONFIGURACIÓN
+local CoreGui = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local parentElement = CoreGui or LocalPlayer:WaitForChild("PlayerGui")
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "NOMERCY_HUB_GUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = parentElement
+
+-- =======================================================
+-- CINEMÁTICA DE CARGA CON LETRAS EN CASCADA
+-- =======================================================
+local BlurEffect = Instance.new("BlurEffect")
+BlurEffect.Size = 0
+BlurEffect.Parent = Lighting
+
+local LoadingFrame = Instance.new("Frame")
+LoadingFrame.Name = "LoadingFrame"
+LoadingFrame.Size = UDim2.new(1, 0, 1, 0)
+LoadingFrame.BackgroundColor3 = Color3.fromRGB(5, 6, 10)
+LoadingFrame.BackgroundTransparency = 1
+LoadingFrame.ZIndex = 10
+LoadingFrame.Parent = ScreenGui
+
+local TitleContainer = Instance.new("Frame", LoadingFrame)
+TitleContainer.Size = UDim2.new(1, 0, 0, 50)
+TitleContainer.Position = UDim2.new(0, 0, 0.38, 0)
+TitleContainer.BackgroundTransparency = 1
+TitleContainer.ZIndex = 11
+
+local TitleLayout = Instance.new("UIListLayout", TitleContainer)
+TitleLayout.FillDirection = Enum.FillDirection.Horizontal
+TitleLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+TitleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+TitleLayout.Padding = UDim.new(0, 2)
+
+local letterLabels = {}
+local function CreateFallingText(text)
+    for _, child in pairs(TitleContainer:GetChildren()) do
+        if child:IsA("TextLabel") then child:Destroy() end
+    end
+    letterLabels = {}
+
+    for i = 1, #text do
+        local char = text:sub(i, i)
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.new(0, char == " " and 12 or 22, 1, 0)
+        label.BackgroundTransparency = 1
+        label.Text = char
+        label.TextColor3 = Color3.fromRGB(0, 170, 255)
+        label.TextSize = 36
+        label.Font = Enum.Font.GothamBold
+        label.TextTransparency = 1
+        label.Position = UDim2.new(0, 0, -2, 0)
+        label.ZIndex = 12
+        label.Parent = TitleContainer
+        table.insert(letterLabels, label)
+    end
+end
+
+local SubtitleIntro = Instance.new("TextLabel", LoadingFrame)
+SubtitleIntro.Size = UDim2.new(1, 0, 0, 25)
+SubtitleIntro.Position = UDim2.new(0, 0, 0.46, 0)
+SubtitleIntro.BackgroundTransparency = 1
+SubtitleIntro.Text = "INICIANDO ATERRIZAJE..."
+SubtitleIntro.TextColor3 = Color3.fromRGB(150, 180, 220)
+SubtitleIntro.TextSize = 13
+SubtitleIntro.Font = Enum.Font.GothamMedium
+SubtitleIntro.TextTransparency = 1
+SubtitleIntro.ZIndex = 11
+
+local BarBackground = Instance.new("Frame", LoadingFrame)
+BarBackground.Size = UDim2.new(0, 300, 0, 6)
+BarBackground.Position = UDim2.new(0.5, -150, 0.52, 0)
+BarBackground.BackgroundColor3 = Color3.fromRGB(20, 25, 35)
+BarBackground.BorderSizePixel = 0
+BarBackground.BackgroundTransparency = 1
+BarBackground.ZIndex = 11
+Instance.new("UICorner", BarBackground).CornerRadius = UDim.new(1, 0)
+
+local ProgressBar = Instance.new("Frame", BarBackground)
+ProgressBar.Size = UDim2.new(0, 0, 1, 0)
+ProgressBar.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+ProgressBar.BorderSizePixel = 0
+ProgressBar.ZIndex = 12
+Instance.new("UICorner", ProgressBar).CornerRadius = UDim.new(1, 0)
+
+-- TAMAÑOS Y POSICIONES
+local NormalSize = UDim2.new(0, 500, 0, 380)
+local NormalPos = UDim2.new(0.5, -250, 0.5, -190)
+local ClosedSize = UDim2.new(0, 0, 0, 380) 
+local ClosedPos = UDim2.new(0.5, -250, 0.5, -190)
+
+-- 2. GUI PRINCIPAL
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = ClosedSize
+MainFrame.Position = ClosedPos
+MainFrame.BackgroundColor3 = Color3.fromRGB(10, 12, 16)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.ClipsDescendants = true
+MainFrame.Visible = false
+MainFrame.Parent = ScreenGui
+
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 10)
+local UIStroke = Instance.new("UIStroke", MainFrame)
+UIStroke.Color = Color3.fromRGB(0, 140, 255)
+UIStroke.Thickness = 1.5
+
+-- ANIMACIÓN TWEENING INTERFAZ
+local tweenInfo = TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
+local isOpen = false
+local isAnimating = false
+
+local function ToggleMenu()
+    if isAnimating then return end
+    isAnimating = true
+    
+    if isOpen then
+        local tweenSize = TweenService:Create(MainFrame, tweenInfo, {Size = ClosedSize, Position = ClosedPos})
+        tweenSize:Play()
+        tweenSize.Completed:Wait()
+        MainFrame.Visible = false
+        isOpen = false
+    else
+        MainFrame.Visible = true
+        local tweenSize = TweenService:Create(MainFrame, tweenInfo, {Size = NormalSize, Position = NormalPos})
+        tweenSize:Play()
+        tweenSize.Completed:Wait()
+        isOpen = true
+    end
+    
+    isAnimating = false
+end
+
+-- 3. SIDEBAR
+local Sidebar = Instance.new("Frame")
+Sidebar.Name = "Sidebar"
+Sidebar.Size = UDim2.new(0, 150, 1, 0)
+Sidebar.BackgroundColor3 = Color3.fromRGB(15, 18, 25)
+Sidebar.BorderSizePixel = 0
+Sidebar.Parent = MainFrame
+Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 10)
+
+local BrandLabel = Instance.new("TextLabel", Sidebar)
+BrandLabel.Size = UDim2.new(1, 0, 0, 30)
+BrandLabel.BackgroundTransparency = 1
+BrandLabel.Text = "    NOMERCY HUB"
+BrandLabel.TextColor3 = Color3.fromRGB(0, 170, 255)
+BrandLabel.TextSize = 15
+BrandLabel.Font = Enum.Font.GothamBold
+BrandLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local DevLabel = Instance.new("TextLabel", Sidebar)
+DevLabel.Size = UDim2.new(1, -10, 0, 25)
+DevLabel.Position = UDim2.new(0, 5, 0, 28)
+DevLabel.BackgroundTransparency = 1
+DevLabel.Text = "by Xiovz68Clicking\n& Vixxo68clicking"
+DevLabel.TextColor3 = Color3.fromRGB(100, 130, 170)
+DevLabel.TextSize = 10
+DevLabel.Font = Enum.Font.GothamMedium
+DevLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local KeybindHint = Instance.new("TextLabel", Sidebar)
+KeybindHint.Size = UDim2.new(1, 0, 0, 30)
+KeybindHint.Position = UDim2.new(0, 0, 1, -30)
+KeybindHint.BackgroundTransparency = 1
+KeybindHint.Text = "Press [ K ] to Hide Menu"
+KeybindHint.TextColor3 = Color3.fromRGB(80, 110, 140)
+KeybindHint.TextSize = 11
+KeybindHint.Font = Enum.Font.GothamMedium
+
+-- PAGINACIÓN
+local ContentPages = {}
+local function CreatePage(name, visible)
+    local Page = Instance.new("ScrollingFrame")
+    Page.Name = name
+    Page.Size = UDim2.new(0, 330, 0, 310)
+    Page.Position = UDim2.new(0, 160, 0, 50)
+    Page.BackgroundTransparency = 1
+    Page.Visible = visible
+    Page.CanvasSize = UDim2.new(0, 0, 0, 1750)
+    Page.ScrollBarThickness = 2
+    Page.ScrollBarImageColor3 = Color3.fromRGB(0, 140, 255)
+    Page.Parent = MainFrame
+    ContentPages[name] = Page
+    return Page
+end
+
+local CarsPage = CreatePage("CarsPage", true)
+local PlayerPage = CreatePage("PlayerPage", false)
+local StorePage = CreatePage("StorePage", false)
+local ClothesPage = CreatePage("ClothesPage", false)
+local AutoEatPage = CreatePage("AutoEatPage", false)
+local TeleportPage = CreatePage("TeleportPage", false)
+local AutoFarmPage = CreatePage("AutoFarmPage", false)
+
+local Tabs = {}
+local function CreateTab(text, yPos, pageName, isDefault)
+    local Btn = Instance.new("TextButton", Sidebar)
+    Btn.Size = UDim2.new(0, 130, 0, 30)
+    Btn.Position = UDim2.new(0, 10, 0, yPos)
+    Btn.BackgroundColor3 = isDefault and Color3.fromRGB(0, 100, 200) or Color3.fromRGB(15, 18, 25)
+    Btn.Text = text
+    Btn.TextColor3 = isDefault and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 170, 200)
+    Btn.TextSize = 11
+    Btn.Font = Enum.Font.GothamSemibold
+    Btn.TextXAlignment = Enum.TextXAlignment.Left
+    Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 6)
+    
+    Btn.MouseButton1Click:Connect(function()
+        for _, tab in pairs(Tabs) do
+            tab.Btn.BackgroundColor3 = Color3.fromRGB(15, 18, 25)
+            tab.Btn.TextColor3 = Color3.fromRGB(140, 170, 200)
+        end
+        for _, page in pairs(ContentPages) do page.Visible = false end
+        Btn.BackgroundColor3 = Color3.fromRGB(0, 100, 200)
+        Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        ContentPages[pageName].Visible = true
+    end)
+    Tabs[pageName] = {Btn = Btn}
+    return Btn
+end
+
+CreateTab("    🏎️ CARS", 55, "CarsPage", true)
+CreateTab("    👤 PLAYER", 90, "PlayerPage", false)
+CreateTab("    🏪 STORE", 125, "StorePage", false)
+CreateTab("    👕 CLOTHES", 160, "ClothesPage", false)
+CreateTab("    🍫 AUTO EAT", 195, "AutoEatPage", false)
+CreateTab("    📍 TELEPORTS", 230, "TeleportPage", false)
+CreateTab("    ⚡ AUTOFARM", 265, "AutoFarmPage", false)
+
+local CloseButton = Instance.new("TextButton", MainFrame)
+CloseButton.Size = UDim2.new(0, 30, 0, 30)
+CloseButton.Position = UDim2.new(1, -35, 0, 10)
+CloseButton.BackgroundTransparency = 1
+CloseButton.Text = "✕"
+CloseButton.TextColor3 = Color3.fromRGB(120, 150, 180)
+CloseButton.TextSize = 16
+CloseButton.Font = Enum.Font.GothamBold
+CloseButton.MouseButton1Click:Connect(function()
+    ToggleMenu()
+end)
+
+-- =======================================================
+-- CARS PAGE 🏎️ (Con Armored Trackhawk)
+-- =======================================================
+local UIListLayout = Instance.new("UIListLayout", CarsPage)
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Padding = UDim.new(0, 10)
+
+local CarsTitle = Instance.new("TextLabel", CarsPage)
+CarsTitle.Size = UDim2.new(1, 0, 0, 25)
+CarsTitle.BackgroundTransparency = 1
+CarsTitle.Text = "Vehicle Modifications"
+CarsTitle.TextColor3 = Color3.fromRGB(100, 140, 180)
+CarsTitle.TextSize = 13
+CarsTitle.Font = Enum.Font.Gotham
+CarsTitle.TextXAlignment = Enum.TextXAlignment.Left
+CarsTitle.LayoutOrder = 1
+
+local function CreateCarBtn(name, carArg, order)
+    local Btn = Instance.new("TextButton", CarsPage)
+    Btn.Size = UDim2.new(1, -15, 0, 40)
+    Btn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+    Btn.Text = "    Spawn " .. name
+    Btn.TextColor3 = Color3.fromRGB(220, 235, 255)
+    Btn.TextSize = 13
+    Btn.Font = Enum.Font.GothamMedium
+    Btn.TextXAlignment = Enum.TextXAlignment.Left
+    Btn.LayoutOrder = order
+    Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 8)
+    
+    local btnStroke = Instance.new("UIStroke", Btn)
+    btnStroke.Color = Color3.fromRGB(30, 50, 80)
+    btnStroke.Thickness = 1
+
+    Btn.MouseButton1Click:Connect(function()
+        pcall(function() 
+            game:GetService("ReplicatedStorage").RemoteEvents.ToServer.CarDealer:InvokeServer(carArg, "Spawn", true) 
+        end)
+    end)
+end
+
+CreateCarBtn("Mustang", "Mustang", 2)
+CreateCarBtn("Mercedes AMG One", "Mercedes AMG One", 3)
+CreateCarBtn("i8", "i8", 4)
+CreateCarBtn("Trackhawk", "Trackhawk", 5)
+CreateCarBtn("AMG G63", "AMG G63", 6)
+
+-- BOTÓN ARMORED TRACKHAWK (Código personalizado)
+local ArmoredTrackhawkBtn = Instance.new("TextButton", CarsPage)
+ArmoredTrackhawkBtn.Size = UDim2.new(1, -15, 0, 40)
+ArmoredTrackhawkBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+ArmoredTrackhawkBtn.Text = "    Spawn Armored Trackhawk"
+ArmoredTrackhawkBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+ArmoredTrackhawkBtn.TextSize = 13
+ArmoredTrackhawkBtn.Font = Enum.Font.GothamMedium
+ArmoredTrackhawkBtn.TextXAlignment = Enum.TextXAlignment.Left
+ArmoredTrackhawkBtn.LayoutOrder = 7
+Instance.new("UICorner", ArmoredTrackhawkBtn).CornerRadius = UDim.new(0, 8)
+
+local armoredStroke = Instance.new("UIStroke", ArmoredTrackhawkBtn)
+armoredStroke.Color = Color3.fromRGB(30, 50, 80)
+armoredStroke.Thickness = 1
+
+ArmoredTrackhawkBtn.MouseButton1Click:Connect(function()
+    pcall(function()
+        local function getNil(name, class) 
+            for _, v in pairs(getnilinstances()) do 
+                if v.ClassName == class and v.Name == name then 
+                    return v
+                end 
+            end 
+        end
+
+        local args = {
+            [1] = "Armored Trackhawk",
+            [2] = "Spawn",
+            [3] = true
+        }
+
+        game:GetService("ReplicatedStorage").RemoteEvents.ToServer.CarDealer:InvokeServer(unpack(args))
+    end)
+end)
+
+-- =======================================================
+-- PLAYER PAGE 👤 (Agility, Inf Stamina AZUL, Fly RÁPIDO, Noclip)
+-- =======================================================
+local PlayerListLayout = Instance.new("UIListLayout", PlayerPage)
+PlayerListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+PlayerListLayout.Padding = UDim.new(0, 10)
+
+local PlayerTitle = Instance.new("TextLabel", PlayerPage)
+PlayerTitle.Size = UDim2.new(1, 0, 0, 25)
+PlayerTitle.BackgroundTransparency = 1
+PlayerTitle.Text = "Player Modifiers"
+PlayerTitle.TextColor3 = Color3.fromRGB(100, 140, 180)
+PlayerTitle.TextSize = 13
+PlayerTitle.Font = Enum.Font.Gotham
+PlayerTitle.TextXAlignment = Enum.TextXAlignment.Left
+PlayerTitle.LayoutOrder = 1
+
+-- 1. Inf Agility
+local AgilityButton = Instance.new("TextButton", PlayerPage)
+AgilityButton.Size = UDim2.new(1, -15, 0, 40)
+AgilityButton.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+AgilityButton.Text = "    Inf Agility: OFF"
+AgilityButton.TextColor3 = Color3.fromRGB(200, 215, 230)
+AgilityButton.TextSize = 13
+AgilityButton.Font = Enum.Font.GothamMedium
+AgilityButton.TextXAlignment = Enum.TextXAlignment.Left
+AgilityButton.LayoutOrder = 2
+Instance.new("UICorner", AgilityButton).CornerRadius = UDim.new(0, 8)
+
+local agiStroke = Instance.new("UIStroke", AgilityButton)
+agiStroke.Color = Color3.fromRGB(30, 50, 80)
+
+local agilityEnabled = false
+local agilityConnection = nil
+local defaultAgility = 16
+
+AgilityButton.MouseButton1Click:Connect(function()
+    agilityEnabled = not agilityEnabled
+    if agilityEnabled then
+        AgilityButton.Text = "    Inf Agility: ON"
+        AgilityButton.TextColor3 = Color3.fromRGB(0, 170, 255)
+        agiStroke.Color = Color3.fromRGB(0, 140, 255)
+        
+        pcall(function()
+            if LocalPlayer and LocalPlayer:FindFirstChild("Valuestats") and LocalPlayer.Valuestats:FindFirstChild("Agility") then
+                defaultAgility = LocalPlayer.Valuestats.Agility.Value
+            end
+        end)
+
+        agilityConnection = RunService.Heartbeat:Connect(function()
+            pcall(function()
+                if LocalPlayer and LocalPlayer:FindFirstChild("Valuestats") and LocalPlayer.Valuestats:FindFirstChild("Agility") then
+                    LocalPlayer.Valuestats.Agility.Value = 120
+                end
+            end)
+        end)
+    else
+        AgilityButton.Text = "    Inf Agility: OFF"
+        AgilityButton.TextColor3 = Color3.fromRGB(200, 215, 230)
+        agiStroke.Color = Color3.fromRGB(30, 50, 80)
+        
+        if agilityConnection then agilityConnection:Disconnect() agilityConnection = nil end
+        
+        pcall(function()
+            if LocalPlayer and LocalPlayer:FindFirstChild("Valuestats") and LocalPlayer.Valuestats:FindFirstChild("Agility") then
+                LocalPlayer.Valuestats.Agility.Value = defaultAgility
+            end
+        end)
+    end
+end)
+
+-- 2. INF STAMINA (AZUL como los demás)
+local StaminaButton = Instance.new("TextButton", PlayerPage)
+StaminaButton.Size = UDim2.new(1, -15, 0, 40)
+StaminaButton.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+StaminaButton.Text = "    Inf Stamina: OFF"
+StaminaButton.TextColor3 = Color3.fromRGB(200, 215, 230)
+StaminaButton.TextSize = 13
+StaminaButton.Font = Enum.Font.GothamMedium
+StaminaButton.TextXAlignment = Enum.TextXAlignment.Left
+StaminaButton.LayoutOrder = 3
+Instance.new("UICorner", StaminaButton).CornerRadius = UDim.new(0, 8)
+
+local staminaStroke = Instance.new("UIStroke", StaminaButton)
+staminaStroke.Color = Color3.fromRGB(30, 50, 80)
+
+local staminaEnabled = false
+local staminaConnection = nil
+local defaultStamina = 100
+local staminaPath = nil
+
+local function FindStaminaObject()
+    local char = LocalPlayer.Character
+    if not char then return nil end
+    
+    local possiblePaths = {
+        char:FindFirstChild("Stamina"),
+        char:FindFirstChild("stamina"),
+        char:FindFirstChild("StaminaValue"),
+        LocalPlayer:FindFirstChild("Stamina"),
+        LocalPlayer:FindFirstChild("stamina"),
+        LocalPlayer:FindFirstChild("Valuestats") and LocalPlayer.Valuestats:FindFirstChild("Stamina"),
+        char:FindFirstChild("Humanoid") and char.Humanoid:FindFirstChild("Stamina"),
+    }
+    
+    for _, path in ipairs(possiblePaths) do
+        if path then return path end
+    end
+    
+    for _, obj in ipairs(char:GetDescendants()) do
+        if obj:IsA("ValueBase") and (obj.Name:lower():find("stamina") or obj.Name:lower():find("energy")) then
+            return obj
+        end
+    end
+    
+    return nil
+end
+
+local function ToggleStamina()
+    staminaEnabled = not staminaEnabled
+    
+    if staminaEnabled then
+        StaminaButton.Text = "    Inf Stamina: ON"
+        StaminaButton.TextColor3 = Color3.fromRGB(0, 170, 255)
+        staminaStroke.Color = Color3.fromRGB(0, 140, 255)
+        
+        staminaPath = FindStaminaObject()
+        if staminaPath then
+            defaultStamina = staminaPath.Value
+        end
+        
+        staminaConnection = RunService.Heartbeat:Connect(function()
+            pcall(function()
+                if not staminaPath or not staminaPath.Parent then
+                    staminaPath = FindStaminaObject()
+                end
+                
+                if staminaPath then
+                    local maxValue = 100
+                    if staminaPath:FindFirstChild("Max") then
+                        maxValue = staminaPath.Max.Value
+                    elseif staminaPath.Parent:FindFirstChild("MaxStamina") then
+                        maxValue = staminaPath.Parent.MaxStamina.Value
+                    end
+                    staminaPath.Value = maxValue
+                end
+                
+                local char = LocalPlayer.Character
+                if char then
+                    local humanoid = char:FindFirstChildOfClass("Humanoid")
+                    if humanoid and humanoid.WalkSpeed < 16 and humanoid.WalkSpeed > 0 then
+                        humanoid.WalkSpeed = 16
+                    end
+                end
+            end)
+        end)
+    else
+        StaminaButton.Text = "    Inf Stamina: OFF"
+        StaminaButton.TextColor3 = Color3.fromRGB(200, 215, 230)
+        staminaStroke.Color = Color3.fromRGB(30, 50, 80)
+        
+        if staminaConnection then
+            staminaConnection:Disconnect()
+            staminaConnection = nil
+        end
+        
+        if staminaPath then
+            pcall(function()
+                staminaPath.Value = defaultStamina
+            end)
+        end
+    end
+end
+
+StaminaButton.MouseButton1Click:Connect(ToggleStamina)
+
+-- 3. Fly CON VELOCIDAD AJUSTABLE (RÁPIDO)
+local FlyButton = Instance.new("TextButton", PlayerPage)
+FlyButton.Size = UDim2.new(1, -15, 0, 40)
+FlyButton.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+FlyButton.Text = "    Fly: OFF"
+FlyButton.TextColor3 = Color3.fromRGB(200, 215, 230)
+FlyButton.TextSize = 13
+FlyButton.Font = Enum.Font.GothamMedium
+FlyButton.TextXAlignment = Enum.TextXAlignment.Left
+FlyButton.LayoutOrder = 4
+Instance.new("UICorner", FlyButton).CornerRadius = UDim.new(0, 8)
+local flyStroke = Instance.new("UIStroke", FlyButton)
+flyStroke.Color = Color3.fromRGB(30, 50, 80)
+
+-- Control de velocidad del fly
+local FlySpeedBox = Instance.new("TextBox", PlayerPage)
+FlySpeedBox.Size = UDim2.new(1, -15, 0, 35)
+FlySpeedBox.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+FlySpeedBox.PlaceholderText = "Velocidad Fly (default: 100)"
+FlySpeedBox.Text = "100"
+FlySpeedBox.TextColor3 = Color3.fromRGB(220, 235, 255)
+FlySpeedBox.PlaceholderColor3 = Color3.fromRGB(100, 120, 150)
+FlySpeedBox.TextSize = 12
+FlySpeedBox.Font = Enum.Font.GothamMedium
+FlySpeedBox.ClearTextOnFocus = false
+FlySpeedBox.LayoutOrder = 5
+Instance.new("UICorner", FlySpeedBox).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", FlySpeedBox).Color = Color3.fromRGB(30, 50, 80)
+
+-- Botones para ajustar velocidad
+local SpeedControls = Instance.new("Frame", PlayerPage)
+SpeedControls.Size = UDim2.new(1, -15, 0, 30)
+SpeedControls.BackgroundTransparency = 1
+SpeedControls.LayoutOrder = 6
+
+local SpeedLayout = Instance.new("UIListLayout", SpeedControls)
+SpeedLayout.FillDirection = Enum.FillDirection.Horizontal
+SpeedLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+SpeedLayout.Padding = UDim.new(0, 5)
+
+local MinusSpeedBtn = Instance.new("TextButton", SpeedControls)
+MinusSpeedBtn.Size = UDim2.new(0, 60, 1, 0)
+MinusSpeedBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+MinusSpeedBtn.Text = "-50"
+MinusSpeedBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+MinusSpeedBtn.TextSize = 11
+MinusSpeedBtn.Font = Enum.Font.GothamBold
+Instance.new("UICorner", MinusSpeedBtn).CornerRadius = UDim.new(0, 6)
+Instance.new("UIStroke", MinusSpeedBtn).Color = Color3.fromRGB(30, 50, 80)
+
+local ResetSpeedBtn = Instance.new("TextButton", SpeedControls)
+ResetSpeedBtn.Size = UDim2.new(0, 80, 1, 0)
+ResetSpeedBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+ResetSpeedBtn.Text = "Reset (100)"
+ResetSpeedBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+ResetSpeedBtn.TextSize = 11
+ResetSpeedBtn.Font = Enum.Font.GothamMedium
+Instance.new("UICorner", ResetSpeedBtn).CornerRadius = UDim.new(0, 6)
+Instance.new("UIStroke", ResetSpeedBtn).Color = Color3.fromRGB(30, 50, 80)
+
+local PlusSpeedBtn = Instance.new("TextButton", SpeedControls)
+PlusSpeedBtn.Size = UDim2.new(0, 60, 1, 0)
+PlusSpeedBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+PlusSpeedBtn.Text = "+50"
+PlusSpeedBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+PlusSpeedBtn.TextSize = 11
+PlusSpeedBtn.Font = Enum.Font.GothamBold
+Instance.new("UICorner", PlusSpeedBtn).CornerRadius = UDim.new(0, 6)
+Instance.new("UIStroke", PlusSpeedBtn).Color = Color3.fromRGB(30, 50, 80)
+
+local FlyKeyBtn = Instance.new("TextButton", PlayerPage)
+FlyKeyBtn.Size = UDim2.new(1, -15, 0, 40)
+FlyKeyBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+FlyKeyBtn.Text = "    Fly Key: [ G ]"
+FlyKeyBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+FlyKeyBtn.TextSize = 13
+FlyKeyBtn.Font = Enum.Font.GothamMedium
+FlyKeyBtn.TextXAlignment = Enum.TextXAlignment.Left
+FlyKeyBtn.LayoutOrder = 7
+Instance.new("UICorner", FlyKeyBtn).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", FlyKeyBtn).Color = Color3.fromRGB(30, 50, 80)
+
+-- 4. Noclip
+local NoclipButton = Instance.new("TextButton", PlayerPage)
+NoclipButton.Size = UDim2.new(1, -15, 0, 40)
+NoclipButton.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+NoclipButton.Text = "    Noclip: OFF"
+NoclipButton.TextColor3 = Color3.fromRGB(200, 215, 230)
+NoclipButton.TextSize = 13
+NoclipButton.Font = Enum.Font.GothamMedium
+NoclipButton.TextXAlignment = Enum.TextXAlignment.Left
+NoclipButton.LayoutOrder = 8
+Instance.new("UICorner", NoclipButton).CornerRadius = UDim.new(0, 8)
+local noclipStroke = Instance.new("UIStroke", NoclipButton)
+noclipStroke.Color = Color3.fromRGB(30, 50, 80)
+
+local NoclipKeyBtn = Instance.new("TextButton", PlayerPage)
+NoclipKeyBtn.Size = UDim2.new(1, -15, 0, 40)
+NoclipKeyBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+NoclipKeyBtn.Text = "    Noclip Key: [ N ]"
+NoclipKeyBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+NoclipKeyBtn.TextSize = 13
+NoclipKeyBtn.Font = Enum.Font.GothamMedium
+NoclipKeyBtn.TextXAlignment = Enum.TextXAlignment.Left
+NoclipKeyBtn.LayoutOrder = 9
+Instance.new("UICorner", NoclipKeyBtn).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", NoclipKeyBtn).Color = Color3.fromRGB(30, 50, 80)
+
+-- Variables Fly/Noclip
+local flyEnabled = false
+local flyKey = Enum.KeyCode.G
+local isListeningFlyKey = false
+local flySpeed = 100  -- AUMENTADO a 100 (antes 50)
+local flyConnection = nil
+
+local noclipEnabled = false
+local noclipKey = Enum.KeyCode.N
+local isListeningNoclipKey = false
+local noclipConnection = nil
+
+-- Funciones de velocidad del fly
+MinusSpeedBtn.MouseButton1Click:Connect(function()
+    local current = tonumber(FlySpeedBox.Text) or 100
+    local newSpeed = math.max(10, current - 50)
+    FlySpeedBox.Text = tostring(newSpeed)
+    flySpeed = newSpeed
+end)
+
+PlusSpeedBtn.MouseButton1Click:Connect(function()
+    local current = tonumber(FlySpeedBox.Text) or 100
+    local newSpeed = math.min(1000, current + 50)
+    FlySpeedBox.Text = tostring(newSpeed)
+    flySpeed = newSpeed
+end)
+
+ResetSpeedBtn.MouseButton1Click:Connect(function()
+    FlySpeedBox.Text = "100"
+    flySpeed = 100
+end)
+
+FlySpeedBox.FocusLost:Connect(function()
+    local newSpeed = tonumber(FlySpeedBox.Text)
+    if newSpeed then
+        flySpeed = math.clamp(newSpeed, 1, 1000)
+        FlySpeedBox.Text = tostring(flySpeed)
+    else
+        FlySpeedBox.Text = tostring(flySpeed)
+    end
+end)
+
+local function ToggleFly()
+    flyEnabled = not flyEnabled
+    local character = LocalPlayer.Character
+    if not character then return end
+    local hrp = character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+    if flyEnabled then
+        FlyButton.Text = "    Fly: ON"
+        FlyButton.TextColor3 = Color3.fromRGB(0, 170, 255)
+        flyStroke.Color = Color3.fromRGB(0, 140, 255)
+
+        if hrp then
+            local bv = Instance.new("BodyVelocity")
+            bv.Name = "NomercyFlyVelocity"
+            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+            bv.Velocity = Vector3.zero
+            bv.Parent = hrp
+
+            local bg = Instance.new("BodyGyro")
+            bg.Name = "NomercyFlyGyro"
+            bg.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+            bg.CFrame = hrp.CFrame
+            bg.Parent = hrp
+
+            flyConnection = RunService.RenderStepped:Connect(function()
+                if not character or not hrp or not hrp.Parent then return end
+                
+                -- Actualizar velocidad en tiempo real
+                local currentInput = tonumber(FlySpeedBox.Text) or flySpeed
+                if currentInput ~= flySpeed then
+                    flySpeed = math.clamp(currentInput, 1, 1000)
+                end
+                
+                local camCFrame = Camera.CFrame
+                local moveDir = Vector3.zero
+
+                if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+                    moveDir = moveDir + camCFrame.LookVector
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+                    moveDir = moveDir - camCFrame.LookVector
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+                    moveDir = moveDir - camCFrame.RightVector
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+                    moveDir = moveDir + camCFrame.RightVector
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                    moveDir = moveDir + Vector3.new(0, 1, 0)
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+                    moveDir = moveDir - Vector3.new(0, 1, 0)
+                end
+
+                bv.Velocity = moveDir.Magnitude > 0 and (moveDir.Unit * flySpeed) or Vector3.zero
+                bg.CFrame = camCFrame
+                if humanoid then humanoid.PlatformStand = true end
+            end)
+        end
+    else
+        FlyButton.Text = "    Fly: OFF"
+        FlyButton.TextColor3 = Color3.fromRGB(200, 215, 230)
+        flyStroke.Color = Color3.fromRGB(30, 50, 80)
+
+        if flyConnection then flyConnection:Disconnect() flyConnection = nil end
+        if hrp then
+            if hrp:FindFirstChild("NomercyFlyVelocity") then hrp.NomercyFlyVelocity:Destroy() end
+            if hrp:FindFirstChild("NomercyFlyGyro") then hrp.NomercyFlyGyro:Destroy() end
+        end
+        if humanoid then humanoid.PlatformStand = false end
+    end
+end
+
+local function ToggleNoclip()
+    noclipEnabled = not noclipEnabled
+    if noclipEnabled then
+        NoclipButton.Text = "    Noclip: ON"
+        NoclipButton.TextColor3 = Color3.fromRGB(0, 170, 255)
+        noclipStroke.Color = Color3.fromRGB(0, 140, 255)
+
+        noclipConnection = RunService.Stepped:Connect(function()
+            local char = LocalPlayer.Character
+            if char then
+                for _, part in ipairs(char:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        part.CanCollide = false
+                    end
+                end
+            end
+        end)
+    else
+        NoclipButton.Text = "    Noclip: OFF"
+        NoclipButton.TextColor3 = Color3.fromRGB(200, 215, 230)
+        noclipStroke.Color = Color3.fromRGB(30, 50, 80)
+
+        if noclipConnection then
+            noclipConnection:Disconnect()
+            noclipConnection = nil
+        end
+        local char = LocalPlayer.Character
+        if char then
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = true
+                end
+            end
+        end
+    end
+end
+
+FlyButton.MouseButton1Click:Connect(function() ToggleFly() end)
+FlyKeyBtn.MouseButton1Click:Connect(function()
+    isListeningFlyKey = true
+    FlyKeyBtn.Text = "    Presiona cualquier tecla..."
+    FlyKeyBtn.TextColor3 = Color3.fromRGB(255, 200, 0)
+end)
+
+NoclipButton.MouseButton1Click:Connect(function() ToggleNoclip() end)
+NoclipKeyBtn.MouseButton1Click:Connect(function()
+    isListeningNoclipKey = true
+    NoclipKeyBtn.Text = "    Presiona cualquier tecla..."
+    NoclipKeyBtn.TextColor3 = Color3.fromRGB(255, 200, 0)
+end)
+
+-- =======================================================
+-- STORE PAGE 🏪
+-- =======================================================
+local StoreListLayout = Instance.new("UIListLayout", StorePage)
+StoreListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+StoreListLayout.Padding = UDim.new(0, 10)
+
+local StoreTitle = Instance.new("TextLabel", StorePage)
+StoreTitle.Size = UDim2.new(1, 0, 0, 25)
+StoreTitle.BackgroundTransparency = 1
+StoreTitle.Text = "Remote Operations & Remote Items"
+StoreTitle.TextColor3 = Color3.fromRGB(100, 140, 180)
+StoreTitle.TextSize = 13
+StoreTitle.Font = Enum.Font.Gotham
+StoreTitle.TextXAlignment = Enum.TextXAlignment.Left
+StoreTitle.LayoutOrder = 1
+
+local ChocolateButton = Instance.new("TextButton", StorePage)
+ChocolateButton.Size = UDim2.new(1, -15, 0, 40)
+ChocolateButton.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+ChocolateButton.Text = "    Chocolate"
+ChocolateButton.TextColor3 = Color3.fromRGB(220, 235, 255)
+ChocolateButton.TextSize = 13
+ChocolateButton.Font = Enum.Font.GothamMedium
+ChocolateButton.TextXAlignment = Enum.TextXAlignment.Left
+ChocolateButton.LayoutOrder = 2
+Instance.new("UICorner", ChocolateButton).CornerRadius = UDim.new(0, 8)
+
+ChocolateButton.MouseButton1Click:Connect(function()
+    pcall(function() game:GetService("ReplicatedStorage").RemoteEvents.ToServer.Illegal_Store:FireServer("Chocolate", false) end)
+end)
+
+-- =======================================================
+-- CLOTHES PAGE 👕
+-- =======================================================
+local ClothesListLayout = Instance.new("UIListLayout", ClothesPage)
+ClothesListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+ClothesListLayout.Padding = UDim.new(0, 10)
+
+local ConjuntosButton = Instance.new("TextButton", ClothesPage)
+ConjuntosButton.Size = UDim2.new(1, -15, 0, 40)
+ConjuntosButton.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+ConjuntosButton.Text = "    Conjuntos ▶"
+ConjuntosButton.TextColor3 = Color3.fromRGB(220, 235, 255)
+ConjuntosButton.TextSize = 13
+ConjuntosButton.Font = Enum.Font.GothamMedium
+ConjuntosButton.TextXAlignment = Enum.TextXAlignment.Left
+ConjuntosButton.LayoutOrder = 1
+Instance.new("UICorner", ConjuntosButton).CornerRadius = UDim.new(0, 8)
+
+-- =======================================================
+-- AUTO EAT PAGE 🍫 (ARREGLADO - HOLD funciona correctamente)
+-- =======================================================
+local AutoEatListLayout = Instance.new("UIListLayout", AutoEatPage)
+AutoEatListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+AutoEatListLayout.Padding = UDim.new(0, 10)
+
+local NOMBRE_CHOCOLATE = "Chocolate"
+local selectedKey = Enum.KeyCode.Q
+local isToggleMode = false
+local autoEatActivo = false
+local isListeningKey = false
+
+local ModeBtn = Instance.new("TextButton", AutoEatPage)
+ModeBtn.Size = UDim2.new(1, -15, 0, 40)
+ModeBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+ModeBtn.Text = "    Mode: HOLD (Mantener)"
+ModeBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+ModeBtn.TextSize = 13
+ModeBtn.Font = Enum.Font.GothamMedium
+ModeBtn.TextXAlignment = Enum.TextXAlignment.Left
+ModeBtn.LayoutOrder = 1
+Instance.new("UICorner", ModeBtn).CornerRadius = UDim.new(0, 8)
+
+local KeybindBtn = Instance.new("TextButton", AutoEatPage)
+KeybindBtn.Size = UDim2.new(1, -15, 0, 40)
+KeybindBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+KeybindBtn.Text = "    Keybind: [ Q ]"
+KeybindBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+KeybindBtn.TextSize = 13
+KeybindBtn.Font = Enum.Font.GothamMedium
+KeybindBtn.TextXAlignment = Enum.TextXAlignment.Left
+KeybindBtn.LayoutOrder = 2
+Instance.new("UICorner", KeybindBtn).CornerRadius = UDim.new(0, 8)
+
+local StatusBtn = Instance.new("TextButton", AutoEatPage)
+StatusBtn.Size = UDim2.new(1, -15, 0, 40)
+StatusBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+StatusBtn.Text = "    Auto Eat: INACTIVO"
+StatusBtn.TextColor3 = Color3.fromRGB(200, 215, 230)
+StatusBtn.TextSize = 13
+StatusBtn.Font = Enum.Font.GothamBold
+StatusBtn.TextXAlignment = Enum.TextXAlignment.Left
+StatusBtn.LayoutOrder = 3
+Instance.new("UICorner", StatusBtn).CornerRadius = UDim.new(0, 8)
+local autoStroke = Instance.new("UIStroke", StatusBtn)
+autoStroke.Color = Color3.fromRGB(30, 50, 80)
+
+local function comerChocolate()
+    local character = LocalPlayer.Character
+    if not character then return end
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    local backpack = LocalPlayer:FindFirstChild("Backpack")
+    if not humanoid or not backpack or humanoid.Health <= 0 then return end
+
+    local chocolate = backpack:FindFirstChild(NOMBRE_CHOCOLATE)
+    if chocolate and chocolate:IsA("Tool") then
+        pcall(function()
+            humanoid:EquipTool(chocolate)
+            task.wait(0.02)
+            if chocolate.Parent == character then
+                chocolate:Activate()
+            end
+            task.wait(0.02)
+            humanoid:UnequipTools()
+        end)
+    end
+end
+
+local function StartEating()
+    if autoEatActivo then return end
+    autoEatActivo = true
+    StatusBtn.Text = "    Auto Eat: COMIENDO..."
+    StatusBtn.TextColor3 = Color3.fromRGB(0, 170, 255)
+    autoStroke.Color = Color3.fromRGB(0, 140, 255)
+
+    task.spawn(function()
+        while autoEatActivo do
+            comerChocolate()
+            task.wait(0.1)
+        end
+    end)
+end
+
+local function StopEating()
+    if not autoEatActivo then return end
+    autoEatActivo = false
+    StatusBtn.Text = "    Auto Eat: INACTIVO"
+    StatusBtn.TextColor3 = Color3.fromRGB(200, 215, 230)
+    autoStroke.Color = Color3.fromRGB(30, 50, 80)
+end
+
+ModeBtn.MouseButton1Click:Connect(function()
+    isToggleMode = not isToggleMode
+    ModeBtn.Text = isToggleMode and "    Mode: TOGGLE (Presionar On/Off)" or "    Mode: HOLD (Mantener)"
+    ModeBtn.TextColor3 = isToggleMode and Color3.fromRGB(0, 170, 255) or Color3.fromRGB(220, 235, 255)
+    StopEating()
+end)
+
+KeybindBtn.MouseButton1Click:Connect(function()
+    isListeningKey = true
+    KeybindBtn.Text = "    Presiona cualquier tecla..."
+    KeybindBtn.TextColor3 = Color3.fromRGB(255, 200, 0)
+end)
+
+-- =======================================================
+-- TELEPORT PAGE 📍 (Bring Invisible - ARREGLADO)
+-- =======================================================
+local TeleportListLayout = Instance.new("UIListLayout", TeleportPage)
+TeleportListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+TeleportListLayout.Padding = UDim.new(0, 10)
+
+local TeleportTitle = Instance.new("TextLabel", TeleportPage)
+TeleportTitle.Size = UDim2.new(1, 0, 0, 25)
+TeleportTitle.BackgroundTransparency = 1
+TeleportTitle.Text = "Teleport System & Waypoints"
+TeleportTitle.TextColor3 = Color3.fromRGB(100, 140, 180)
+TeleportTitle.TextSize = 13
+TeleportTitle.Font = Enum.Font.Gotham
+TeleportTitle.TextXAlignment = Enum.TextXAlignment.Left
+TeleportTitle.LayoutOrder = 1
+
+local TPPlayerBox = Instance.new("TextBox", TeleportPage)
+TPPlayerBox.Size = UDim2.new(1, -15, 0, 38)
+TPPlayerBox.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+TPPlayerBox.PlaceholderText = "Escribe el nombre del jugador..."
+TPPlayerBox.Text = ""
+TPPlayerBox.TextColor3 = Color3.fromRGB(220, 235, 255)
+TPPlayerBox.PlaceholderColor3 = Color3.fromRGB(100, 120, 150)
+TPPlayerBox.TextSize = 12
+TPPlayerBox.Font = Enum.Font.GothamMedium
+TPPlayerBox.ClearTextOnFocus = false
+TPPlayerBox.LayoutOrder = 2
+Instance.new("UICorner", TPPlayerBox).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", TPPlayerBox).Color = Color3.fromRGB(30, 50, 80)
+
+local TPPlayerBtn = Instance.new("TextButton", TeleportPage)
+TPPlayerBtn.Size = UDim2.new(1, -15, 0, 38)
+TPPlayerBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+TPPlayerBtn.Text = "    🎯 Teleport to Player"
+TPPlayerBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+TPPlayerBtn.TextSize = 12
+TPPlayerBtn.Font = Enum.Font.GothamMedium
+TPPlayerBtn.TextXAlignment = Enum.TextXAlignment.Left
+TPPlayerBtn.LayoutOrder = 3
+Instance.new("UICorner", TPPlayerBtn).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", TPPlayerBtn).Color = Color3.fromRGB(30, 50, 80)
+
+local BringDistanceBox = Instance.new("TextBox", TeleportPage)
+BringDistanceBox.Size = UDim2.new(1, -15, 0, 38)
+BringDistanceBox.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+BringDistanceBox.PlaceholderText = "Distancia Bring (Ej: 5)"
+BringDistanceBox.Text = "5"
+BringDistanceBox.TextColor3 = Color3.fromRGB(220, 235, 255)
+BringDistanceBox.PlaceholderColor3 = Color3.fromRGB(100, 120, 150)
+BringDistanceBox.TextSize = 12
+BringDistanceBox.Font = Enum.Font.GothamMedium
+BringDistanceBox.ClearTextOnFocus = false
+BringDistanceBox.LayoutOrder = 4
+Instance.new("UICorner", BringDistanceBox).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", BringDistanceBox).Color = Color3.fromRGB(30, 50, 80)
+
+local BringPlayerBtn = Instance.new("TextButton", TeleportPage)
+BringPlayerBtn.Size = UDim2.new(1, -15, 0, 38)
+BringPlayerBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+BringPlayerBtn.Text = "    🧲 Bring Player (Invisible)"
+BringPlayerBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+BringPlayerBtn.TextSize = 12
+BringPlayerBtn.Font = Enum.Font.GothamMedium
+BringPlayerBtn.TextXAlignment = Enum.TextXAlignment.Left
+BringPlayerBtn.LayoutOrder = 5
+Instance.new("UICorner", BringPlayerBtn).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", BringPlayerBtn).Color = Color3.fromRGB(30, 50, 80)
+
+local BringAllBtn = Instance.new("TextButton", TeleportPage)
+BringAllBtn.Size = UDim2.new(1, -15, 0, 38)
+BringAllBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+BringAllBtn.Text = "    🧲 Bring All Players (Invisible)"
+BringAllBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+BringAllBtn.TextSize = 12
+BringAllBtn.Font = Enum.Font.GothamMedium
+BringAllBtn.TextXAlignment = Enum.TextXAlignment.Left
+BringAllBtn.LayoutOrder = 6
+Instance.new("UICorner", BringAllBtn).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", BringAllBtn).Color = Color3.fromRGB(30, 50, 80)
+
+-- NUEVO: Botón para detener el bring
+local StopBringBtn = Instance.new("TextButton", TeleportPage)
+StopBringBtn.Size = UDim2.new(1, -15, 0, 38)
+StopBringBtn.BackgroundColor3 = Color3.fromRGB(32, 18, 18)
+StopBringBtn.Text = "    ⏹ Stop Bring"
+StopBringBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
+StopBringBtn.TextSize = 12
+StopBringBtn.Font = Enum.Font.GothamMedium
+StopBringBtn.TextXAlignment = Enum.TextXAlignment.Left
+StopBringBtn.LayoutOrder = 7
+Instance.new("UICorner", StopBringBtn).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", StopBringBtn).Color = Color3.fromRGB(80, 30, 30)
+
+-- Variables para el bring
+local activeBringConnections = {}
+local bringLoopConnection = nil
+local isBringActive = false
+
+local function TeleportToCFrame(targetCFrame)
+    local char = LocalPlayer.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        char.HumanoidRootPart.CFrame = targetCFrame
+    end
+end
+
+-- FUNCIÓN BRING ARREGLADA - Mantiene al jugador en posición constantemente
+local function BringPlayerInvisible(targetPlayer, distance)
+    if not targetPlayer or targetPlayer == LocalPlayer then return end
+    
+    -- Detener bring anterior si existe
+    if activeBringConnections[targetPlayer] then
+        activeBringConnections[targetPlayer]:Disconnect()
+        activeBringConnections[targetPlayer] = nil
+    end
+    
+    local targetChar = targetPlayer.Character
+    local myChar = LocalPlayer.Character
+    if not targetChar or not myChar then return end
+    
+    local targetHRP = targetChar:FindFirstChild("HumanoidRootPart")
+    local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+    if not targetHRP or not myHRP then return end
+    
+    local distanceNum = tonumber(distance) or 5
+    isBringActive = true
+    
+    -- Crear loop que mantiene al jugador en posición
+    local bringConnection = RunService.Heartbeat:Connect(function()
+        pcall(function()
+            if not targetPlayer or not targetPlayer.Parent then return end
+            
+            local myChar = LocalPlayer.Character
+            if not myChar then return end
+            local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+            if not myHRP then return end
+            
+            local targetChar = targetPlayer.Character
+            if not targetChar then return end
+            local targetHRP = targetChar:FindFirstChild("HumanoidRootPart")
+            if not targetHRP then return end
+            
+            -- Calcular posición detrás del jugador local
+            local myCFrame = myHRP.CFrame
+            local targetPos = myCFrame.Position - (myCFrame.LookVector * distanceNum)
+            local targetCFrame = CFrame.new(targetPos, myCFrame.Position)
+            
+            -- Aplicar CFrame constantemente (más efectivo que sethiddenproperty)
+            targetHRP.CFrame = targetCFrame
+            
+            -- También intentar con sethiddenproperty si está disponible
+            if sethiddenproperty then
+                sethiddenproperty(targetHRP, "CFrame", targetCFrame)
+            end
+            
+            -- Congelar velocidad para evitar que se mueva
+            if targetHRP.AssemblyLinearVelocity then
+                targetHRP.AssemblyLinearVelocity = Vector3.zero
+            end
+            if targetHRP.AssemblyAngularVelocity then
+                targetHRP.AssemblyAngularVelocity = Vector3.zero
+            end
+        end)
+    end)
+    
+    activeBringConnections[targetPlayer] = bringConnection
+    
+    -- Cambiar color del botón para indicar que está activo
+    BringPlayerBtn.Text = "    🧲 Bring Player: ACTIVO"
+    BringPlayerBtn.TextColor3 = Color3.fromRGB(0, 255, 100)
+end
+
+-- FUNCIÓN BRING ALL ARREGLADA
+local function BringAllPlayersInvisible(distance)
+    local distanceNum = tonumber(distance) or 5
+    
+    -- Detener brings anteriores
+    for player, connection in pairs(activeBringConnections) do
+        if connection then
+            connection:Disconnect()
+        end
+    end
+    activeBringConnections = {}
+    
+    local myChar = LocalPlayer.Character
+    if not myChar then return end
+    local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+    if not myHRP then return end
+    
+    isBringActive = true
+    
+    -- Crear un único loop para todos los jugadores
+    bringLoopConnection = RunService.Heartbeat:Connect(function()
+        pcall(function()
+            local myChar = LocalPlayer.Character
+            if not myChar then return end
+            local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+            if not myHRP then return end
+            
+            local playerList = Players:GetPlayers()
+            local angleStep = (2 * math.pi) / math.max(1, (#playerList - 1))
+            local currentAngle = 0
+            
+            for _, player in ipairs(playerList) do
+                if player ~= LocalPlayer then
+                    local char = player.Character
+                    if char then
+                        local hrp = char:FindFirstChild("HumanoidRootPart")
+                        if hrp then
+                            local offsetX = math.cos(currentAngle) * distanceNum
+                            local offsetZ = math.sin(currentAngle) * distanceNum
+                            local targetPos = myHRP.Position + Vector3.new(offsetX, 0, offsetZ)
+                            local targetCFrame = CFrame.new(targetPos, myHRP.Position)
+                            
+                            hrp.CFrame = targetCFrame
+                            
+                            if sethiddenproperty then
+                                sethiddenproperty(hrp, "CFrame", targetCFrame)
+                            end
+                            
+                            -- Congelar velocidad
+                            hrp.AssemblyLinearVelocity = Vector3.zero
+                            hrp.AssemblyAngularVelocity = Vector3.zero
+                            
+                            currentAngle = currentAngle + angleStep
+                        end
+                    end
+                end
+            end
+        end)
+    end)
+    
+    -- Cambiar color del botón
+    BringAllBtn.Text = "    🧲 Bring All: ACTIVO"
+    BringAllBtn.TextColor3 = Color3.fromRGB(0, 255, 100)
+end
+
+-- FUNCIÓN PARA DETENER EL BRING
+local function StopBring()
+    isBringActive = false
+    
+    -- Detener todas las conexiones individuales
+    for player, connection in pairs(activeBringConnections) do
+        if connection then
+            connection:Disconnect()
+        end
+    end
+    activeBringConnections = {}
+    
+    -- Detener loop de bring all
+    if bringLoopConnection then
+        bringLoopConnection:Disconnect()
+        bringLoopConnection = nil
+    end
+    
+    -- Restaurar colores de botones
+    BringPlayerBtn.Text = "    🧲 Bring Player (Invisible)"
+    BringPlayerBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+    BringAllBtn.Text = "    🧲 Bring All Players (Invisible)"
+    BringAllBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+end
+
+TPPlayerBtn.MouseButton1Click:Connect(function()
+    local targetName = TPPlayerBox.Text
+    if targetName == "" then return end
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player.Name:lower():sub(1, #targetName) == targetName:lower() or 
+           player.DisplayName:lower():sub(1, #targetName) == targetName:lower() then
+            local char = player.Character
+            if char and char:FindFirstChild("HumanoidRootPart") then
+                TeleportToCFrame(char.HumanoidRootPart.CFrame + Vector3.new(0, 3, 0))
+                break
+            end
+        end
+    end
+end)
+
+BringPlayerBtn.MouseButton1Click:Connect(function()
+    local targetName = TPPlayerBox.Text
+    local distance = BringDistanceBox.Text
+    if targetName == "" then return end
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player.Name:lower():sub(1, #targetName) == targetName:lower() or 
+           player.DisplayName:lower():sub(1, #targetName) == targetName:lower() then
+            BringPlayerInvisible(player, distance)
+            break
+        end
+    end
+end)
+
+BringAllBtn.MouseButton1Click:Connect(function()
+    local distance = BringDistanceBox.Text
+    BringAllPlayersInvisible(distance)
+end)
+
+StopBringBtn.MouseButton1Click:Connect(StopBring)
+
+-- Limpiar conexiones cuando el personaje muere o cambia
+LocalPlayer.CharacterAdded:Connect(function()
+    StopBring()
+end)
+
+-- =======================================================
+-- AUTOFARM PAGE ⚡ (Con tecla personalizable y modo TOGGLE/HOLD)
+-- =======================================================
+local AutoFarmListLayout = Instance.new("UIListLayout", AutoFarmPage)
+AutoFarmListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+AutoFarmListLayout.Padding = UDim.new(0, 10)
+
+local AutoFarmTitle = Instance.new("TextLabel", AutoFarmPage)
+AutoFarmTitle.Size = UDim2.new(1, 0, 0, 25)
+AutoFarmTitle.BackgroundTransparency = 1
+AutoFarmTitle.Text = "Auto Farm Settings"
+AutoFarmTitle.TextColor3 = Color3.fromRGB(100, 140, 180)
+AutoFarmTitle.TextSize = 13
+AutoFarmTitle.Font = Enum.Font.Gotham
+AutoFarmTitle.TextXAlignment = Enum.TextXAlignment.Left
+AutoFarmTitle.LayoutOrder = 1
+
+-- Modo del autofarm (TOGGLE/HOLD)
+local FarmModeBtn = Instance.new("TextButton", AutoFarmPage)
+FarmModeBtn.Size = UDim2.new(1, -15, 0, 40)
+FarmModeBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+FarmModeBtn.Text = "    Mode: TOGGLE (On/Off)"
+FarmModeBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+FarmModeBtn.TextSize = 13
+FarmModeBtn.Font = Enum.Font.GothamMedium
+FarmModeBtn.TextXAlignment = Enum.TextXAlignment.Left
+FarmModeBtn.LayoutOrder = 2
+Instance.new("UICorner", FarmModeBtn).CornerRadius = UDim.new(0, 8)
+
+-- Botón para cambiar la tecla
+local FarmKeyBtn = Instance.new("TextButton", AutoFarmPage)
+FarmKeyBtn.Size = UDim2.new(1, -15, 0, 40)
+FarmKeyBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+FarmKeyBtn.Text = "    Farm Key: [ F ]"
+FarmKeyBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+FarmKeyBtn.TextSize = 13
+FarmKeyBtn.Font = Enum.Font.GothamMedium
+FarmKeyBtn.TextXAlignment = Enum.TextXAlignment.Left
+FarmKeyBtn.LayoutOrder = 3
+Instance.new("UICorner", FarmKeyBtn).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", FarmKeyBtn).Color = Color3.fromRGB(30, 50, 80)
+
+-- Botón de estado ON/OFF
+local AutoFarmBtn = Instance.new("TextButton", AutoFarmPage)
+AutoFarmBtn.Size = UDim2.new(1, -15, 0, 40)
+AutoFarmBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+AutoFarmBtn.Text = "    Auto Farm: OFF"
+AutoFarmBtn.TextColor3 = Color3.fromRGB(200, 215, 230)
+AutoFarmBtn.TextSize = 13
+AutoFarmBtn.Font = Enum.Font.GothamMedium
+AutoFarmBtn.TextXAlignment = Enum.TextXAlignment.Left
+AutoFarmBtn.LayoutOrder = 4
+Instance.new("UICorner", AutoFarmBtn).CornerRadius = UDim.new(0, 8)
+
+local farmStroke = Instance.new("UIStroke", AutoFarmBtn)
+farmStroke.Color = Color3.fromRGB(30, 50, 80)
+
+-- Variables del autofarm
+local autoFarmEnabled = false
+local farmKey = Enum.KeyCode.F  -- Tecla por defecto
+local isListeningFarmKey = false
+local farmToggleMode = true   -- true = TOGGLE, false = HOLD
+local farmConnections = {}
+local isTeleporting = false
+
+local function StopAutoFarm()
+    autoFarmEnabled = false
+    for _, conn in ipairs(farmConnections) do
+        if typeof(conn) == "RBXScriptConnection" then
+            conn:Disconnect()
+        end
+    end
+    farmConnections = {}
+    isTeleporting = false
+    
+    AutoFarmBtn.Text = "    Auto Farm: OFF"
+    AutoFarmBtn.TextColor3 = Color3.fromRGB(200, 215, 230)
+    farmStroke.Color = Color3.fromRGB(30, 50, 80)
+end
+
+local function StartAutoFarm()
+    if autoFarmEnabled then return end
+    autoFarmEnabled = true
+    
+    AutoFarmBtn.Text = "    Auto Farm: ON"
+    AutoFarmBtn.TextColor3 = Color3.fromRGB(0, 170, 255)
+    farmStroke.Color = Color3.fromRGB(0, 140, 255)
+    
+    -- Bucle para presionar E cada 0.2 segundos
+    task.spawn(function()
+        while autoFarmEnabled do
+            VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+            task.wait(0.05)
+            VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+            task.wait(0.2)
+        end
+    end)
+    
+    -- Función para procesar tools
+    local function processTool(tool)
+        if not tool:IsA("Tool") or isTeleporting or not autoFarmEnabled then return end
+        
+        local character = LocalPlayer.Character
+        if not character then return end
+        
+        local rootPart = character:FindFirstChild("HumanoidRootPart")
+        if not rootPart then return end
+        
+        local handle = tool:WaitForChild("Handle", 2) or tool:FindFirstChildOfClass("BasePart")
+        if not handle then return end
+        
+        isTeleporting = true
+        local originalCFrame = rootPart.CFrame
+        
+        character:PivotTo(handle.CFrame)
+        task.wait(1)
+        
+        if character and character.Parent and rootPart and rootPart.Parent and autoFarmEnabled then
+            rootPart.AssemblyLinearVelocity = Vector3.zero
+            rootPart.AssemblyAngularVelocity = Vector3.zero
+            RunService.Stepped:Wait()
+            character:PivotTo(originalCFrame)
+            task.defer(function()
+                if rootPart and rootPart.Parent then
+                    rootPart.CFrame = originalCFrame
+                end
+            end)
+        end
+        
+        task.wait(0.2)
+        isTeleporting = false
+    end
+    
+    -- Conexión para tools nuevos
+    local toolConnection = Workspace.ChildAdded:Connect(function(child)
+        if autoFarmEnabled then
+            task.spawn(processTool, child)
+        end
+    end)
+    table.insert(farmConnections, toolConnection)
+    
+    -- Procesar tools existentes
+    for _, child in ipairs(Workspace:GetChildren()) do
+        if child:IsA("Tool") then
+            task.spawn(processTool, child)
+        end
+    end
+end
+
+-- Cambiar modo TOGGLE/HOLD
+FarmModeBtn.MouseButton1Click:Connect(function()
+    farmToggleMode = not farmToggleMode
+    FarmModeBtn.Text = farmToggleMode and "    Mode: TOGGLE (On/Off)" or "    Mode: HOLD (Mantener)"
+    FarmModeBtn.TextColor3 = farmToggleMode and Color3.fromRGB(220, 235, 255) or Color3.fromRGB(0, 170, 255)
+    StopAutoFarm()
+end)
+
+-- Cambiar tecla del autofarm
+FarmKeyBtn.MouseButton1Click:Connect(function()
+    isListeningFarmKey = true
+    FarmKeyBtn.Text = "    Presiona cualquier tecla..."
+    FarmKeyBtn.TextColor3 = Color3.fromRGB(255, 200, 0)
+end)
+
+-- Click directo en el botón también activa/desactiva
+AutoFarmBtn.MouseButton1Click:Connect(function()
+    if farmToggleMode then
+        if autoFarmEnabled then
+            StopAutoFarm()
+        else
+            StartAutoFarm()
+        end
+    end
+end)
+
+-- =======================================================
+-- INPUT HANDLER (Teclado)
+-- =======================================================
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if isListeningFlyKey then
+        flyKey = input.KeyCode
+        isListeningFlyKey = false
+        FlyKeyBtn.Text = "    Fly Key: [ " .. tostring(flyKey.Name) .. " ]"
+        FlyKeyBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+        return
+    end
+
+    if isListeningNoclipKey then
+        noclipKey = input.KeyCode
+        isListeningNoclipKey = false
+        NoclipKeyBtn.Text = "    Noclip Key: [ " .. tostring(noclipKey.Name) .. " ]"
+        NoclipKeyBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+        return
+    end
+
+    if isListeningKey then
+        selectedKey = input.KeyCode
+        isListeningKey = false
+        KeybindBtn.Text = "    Keybind: [ " .. tostring(selectedKey.Name) .. " ]"
+        KeybindBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+        return
+    end
+
+    if isListeningFarmKey then
+        farmKey = input.KeyCode
+        isListeningFarmKey = false
+        FarmKeyBtn.Text = "    Farm Key: [ " .. tostring(farmKey.Name) .. " ]"
+        FarmKeyBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+        return
+    end
+
+    if not gameProcessed then
+        if input.KeyCode == Enum.KeyCode.K then
+            ToggleMenu()
+        elseif input.KeyCode == flyKey then
+            ToggleFly()
+        elseif input.KeyCode == noclipKey then
+            ToggleNoclip()
+        elseif input.KeyCode == selectedKey then
+            if isToggleMode then
+                if autoEatActivo then StopEating() else StartEating() end
+            else
+                StartEating()
+            end
+        elseif input.KeyCode == farmKey then
+            if farmToggleMode then
+                if autoFarmEnabled then
+                    StopAutoFarm()
+                else
+                    StartAutoFarm()
+                end
+            else
+                StartAutoFarm()
+            end
+        end
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input, gameProcessed)
+    if not gameProcessed then
+        -- Para el modo HOLD del auto eat
+        if not isToggleMode and input.KeyCode == selectedKey then
+            StopEating()
+        end
+        -- Para el modo HOLD del autofarm
+        if not farmToggleMode and input.KeyCode == farmKey then
+            StopAutoFarm()
+        end
+    end
+end)
+
+-- =======================================================
+-- ANIMACIÓN DE CARGA
+-- =======================================================
+task.spawn(function()
+    CreateFallingText("NOMERCY HUB")
+    local twIn1 = TweenService:Create(BlurEffect, TweenInfo.new(0.6), {Size = 12})
+    local twIn2 = TweenService:Create(LoadingFrame, TweenInfo.new(0.6), {BackgroundTransparency = 0.2})
+    twIn1:Play() twIn2:Play()
+    task.wait(0.4)
+
+    for i, label in ipairs(letterLabels) do
+        task.spawn(function()
+            local twPos = TweenService:Create(label, TweenInfo.new(0.5, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {Position = UDim2.new(0, 0, 0, 0)})
+            local twTr = TweenService:Create(label, TweenInfo.new(0.3), {TextTransparency = 0})
+            twPos:Play() twTr:Play()
+        end)
+        task.wait(0.04)
+    end
+
+    TweenService:Create(SubtitleIntro, TweenInfo.new(0.4), {TextTransparency = 0}):Play()
+    TweenService:Create(BarBackground, TweenInfo.new(0.4), {BackgroundTransparency = 0}):Play()
+    TweenService:Create(ProgressBar, TweenInfo.new(0.4), {BackgroundTransparency = 0}):Play()
+    TweenService:Create(ProgressBar, TweenInfo.new(1.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 1, 0)}):Play()
+    task.wait(1.5)
+
+    local twOut1 = TweenService:Create(LoadingFrame, TweenInfo.new(0.5), {BackgroundTransparency = 1})
+    local twOut2 = TweenService:Create(BlurEffect, TweenInfo.new(0.5), {Size = 0})
+    twOut1:Play() twOut2:Play()
+    for _, child in pairs(LoadingFrame:GetDescendants()) do
+        if child:IsA("TextLabel") then
+            TweenService:Create(child, TweenInfo.new(0.3), {TextTransparency = 1}):Play()
+        elseif child:IsA("Frame") then
+            TweenService:Create(child, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
+        end
+    end
+    task.wait(0.5)
+    LoadingFrame:Destroy()
+    BlurEffect:Destroy()
+    ToggleMenu()
+end) --
+        `;
+
+        // Detectamos si la página se está cargando en un <script> o <iframe>
+        // Si la ventana actual es la "principal", mostramos un error.
+        if (window.top === window.self) {
+            // El usuario entró directamente a la página. Mostramos un mensaje de error.
+            document.body.innerHTML = '<h1>404 Not Found</h1><p>The requested URL was not found on this server.</p>';
+            document.title = "404 Not Found";
+        } else {
+            // La página se está cargando desde un script (como tu loadstring).
+            // Limpiamos todo el HTML y devolvemos solo el código JavaScript.
+            document.open();
+            document.write(hiddenCode);
+            document.close();
+        }
+    </script>
+</head>
+<body>
+    <!-- Si alguien ve esto, el script falló. El JavaScript de arriba debería cambiarlo. -->
+</body>
+</html>
